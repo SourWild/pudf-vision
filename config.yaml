@@ -1,0 +1,147 @@
+# ============================================================
+# PUDF-Vision: Global Configuration
+# PUDF/DDS-MAE Curriculum Learning for ImageNet + ResNet
+# ============================================================
+
+# --- Paths ---
+imagenet_dir: /home/students/imagenet
+output_dir: /home/students/checkpoints/pudf_vision
+
+# ============================================================
+# Phase 1: Artificial Crowd + IRT Difficulty Estimation
+# ============================================================
+crowd:
+  # Models forming the artificial crowd.
+  # Each entry becomes one "subject" (model) in IRT.
+  # subject_id = {name}_seed{seed}_ep{train_epochs}
+  models:
+    # -- Fully pretrained models (torchvision weights, used as-is) --
+    - name: resnet18
+      pretrained: true
+      train_epochs: 0      # 0 = no additional training
+      finetune_last: false
+      seeds: [42]
+    - name: resnet50
+      pretrained: true
+      train_epochs: 0
+      finetune_last: false
+      seeds: [42]
+    - name: vgg16
+      pretrained: true
+      train_epochs: 0
+      finetune_last: false
+      seeds: [42]
+    - name: mobilenet_v2
+      pretrained: true
+      train_epochs: 0
+      finetune_last: false
+      seeds: [42]
+    - name: efficientnet_b0
+      pretrained: true
+      train_epochs: 0
+      finetune_last: false
+      seeds: [42]
+
+    # -- Last-layer fine-tuned from pretrained (partially adapted) --
+    - name: resnet18
+      pretrained: true
+      train_epochs: 3
+      finetune_last: true   # freeze backbone, only train FC
+      seeds: [42, 123]
+
+    # -- Trained from scratch for limited epochs (lowest accuracy) --
+    - name: resnet18
+      pretrained: false
+      train_epochs: 5
+      finetune_last: false
+      seeds: [42, 123, 456]
+
+  # Hyperparams for crowd model training (when train_epochs > 0)
+  train_batch_size: 256
+  train_lr: 0.01
+  train_momentum: 0.9
+  train_weight_decay: 1.0e-4
+  train_num_workers: 8
+
+  # Inference settings for response collection
+  infer_batch_size: 512
+  infer_num_workers: 8
+
+  # Use a subset of training images for response collection (faster IRT).
+  # Set to null to use the full training set (~1.28M images).
+  # Recommended: 50000–200000 for a good difficulty estimate.
+  response_subset_size: 100000
+
+  # Random seed for subset sampling
+  subset_seed: 0
+
+# --- IRT fitting ---
+irt:
+  model_type: 1pl          # 1pl | 2pl | 3pl
+  epochs: 2000
+  device: cpu              # IRT fitting is CPU-only in py-irt
+  lr: 0.1
+  seed: 42
+
+# ============================================================
+# Phase 2: DDS-MAE / Baseline Training
+# ============================================================
+training:
+  # Target model
+  arch: resnet18
+  pretrained: false        # true = ImageNet-pretrained init; false = random
+  num_classes: 1000
+
+  # Optimiser
+  batch_size: 256
+  num_workers: 8
+  learning_rate: 0.1
+  momentum: 0.9
+  weight_decay: 1.0e-4
+  num_epochs: 90
+
+  # LR schedule: cosine | step
+  lr_schedule: cosine
+  # For step schedule: decay by 0.1 at these epochs
+  lr_decay_epochs: [30, 60, 80]
+  lr_decay_factor: 0.1
+
+  # ---- PUDF / DDS-MAE settings ----
+  # strategy: theta | theta_hard | naive_cl | baseline
+  strategy: theta
+
+  # Difficulty window around current ability for sample selection:
+  #   keep sample if  (theta + lower_bound) <= difficulty <= (theta + upper_bound)
+  lower_bound: -2.0
+  upper_bound:  0.5
+
+  # Minimum number of training samples per epoch (hard floor)
+  min_train_samples: 5000
+
+  # Calibration subset for online theta estimation
+  #   Drawn once from the training set at the start; held fixed.
+  calibration_size: 5000
+  calibration_seed: 99
+
+  # How many observations to use when computing theta (speed–accuracy trade-off).
+  # -1 = use the entire calibration set.
+  num_obs_theta: -1
+
+  # Estimate theta every N epochs (1 = every epoch)
+  ability_update_interval: 1
+
+  # ---- Naive CL settings ----
+  # Number of epochs to ramp from 1% of data to 100% (linear pacing)
+  competency_epochs: 30
+
+  # ---- Logging & checkpointing ----
+  log_interval: 50          # log every N training steps
+  checkpoint_interval: 5    # save checkpoint every N epochs
+  seed: 42
+
+# ============================================================
+# Phase 3: Evaluation & Visualisation
+# ============================================================
+eval:
+  batch_size: 256
+  num_workers: 8

@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Checkpoints & large outputs (don't commit model weights)
+*.pth
+*.pt
+*.ckpt
+crowd_models/
+responses/
+irt/
+train_theta/
+train_naive_cl/
+train_baseline/
+eval/
+plots/
+
+# Data files (ImageNet lives locally, too large)
+difficulty_map.json
+response_subset_indices.json
+*.jsonlines
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
